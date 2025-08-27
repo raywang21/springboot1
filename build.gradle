@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.5' // Use a recent Spring Boot version
+    id 'io.spring.dependency-management' version '1.1.4'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    sourceCompatibility = '17' // Specify Java version
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.clojure:clojure:1.11.1' // Add Clojure dependency
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Task to compile Clojure source files
+task compileClojure(type: JavaExec) {
+    group = 'build'
+    description = 'Compiles Clojure source files.'
+    // Use compileClasspath to avoid circular dependency with :classes
+    classpath = sourceSets.main.compileClasspath
+    mainClass = 'clojure.main'
+    // Compile by directly referencing the file path
+    args 'src/main/clojure/com/example/demo/clojure_utils.clj'
+}
+
+// Make compileJava depend on compileClojure
+compileJava.dependsOn compileClojure
+
+// Add Clojure source directory to the runtime classpath
+sourceSets.main.resources {
+    srcDirs = ["src/main/resources", "src/main/clojure"]
+}
