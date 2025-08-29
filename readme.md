@@ -1,3 +1,4 @@
+250828，
 实现了一个最简单的spring boot程序，当访问/hello时返回一个字符串。
 返回的函数直接在HelloController.java中定义
 但这里又调用了clojure，通过import clojure.lang.RT
@@ -22,3 +23,80 @@ UserDto对象里面，还可以使用注解来做参数校验，比如@NotBlank�
 User对象定义了数据库表结构和各个字段的名称，userRepository来做CRUD，这些都不用改。
 
 导致tomcat不断重启的，是校验部分和service层调用userRepository的代码。
+
+250829，
+用SpringBoot结合Clojure来开发web后端：
+用户--显示层--控制层--服务层--数据层--数据库
+显示层是前端，用react或者vue之类来写
+控制层负责指定访问那个endpoint
+服务器负责业务逻辑
+数据层负责数据库写入
+
+为了避免重复启动tomcat，影响开发迭代速度，我们考虑
+把相对变化较少的控制层和数据层用Java来写，
+服务层用clojure来写。这样，修改业务逻辑之后不用重启tomcat
+只要重新加载clj文件即可。
+
+首先准备好数据层，以访问mysql的jpa为例，只有简单的一个文件，而且基本不用变化
+
+
+然后在控制层需要用注解方式完成UserRepository类的实例化，
+然后把这个对象传递给cloujure，clj文件中就可以操作数据库
+@Autowired
+    private UserRepository userRepository;
+
+在控制层中以addUser方法为例，客户端以post方式提交，访问方式类似：
+curl -X POST http://localhost:8080/adduser -H "Content-Type: application/json" -d '{"name": "test", "email": "zhangsan@example.com"}'
+在控制层中 @PostMapping("/adduser")来对应post方式处理对adduser端点的访问
+public String addUser(@RequestBody Map<String, Object> payload)
+方法签名为java.util.Map，SpringBoot会自动把json解析为java map。
+
+用RT.load来实现对clj文件的动态加载：
+try {
+            // Dynamically load the Clojure script on each request
+            RT.load("com/example/demo/clojure_utils");
+        } catch (Exception e) {
+            // Handle potential IOException or other loading errors
+            return "Error loading Clojure script: " + e.getMessage();
+        }
+注意源文件中clj文件位于src\main\clojure\com\example\demo\clojure_utils.clj
+编译后就位于build\resources\main\com\example\demo\clojure_utils.clj
+编译后的改动，要改动resouces目录下的clj文件，然后记得把改动结果同步回
+src目录下。
+
+将java map转化为clojur map
+ // Convert Java Map to Clojure IPersistentMap
+        IPersistentMap userMap = clojure.lang.PersistentHashMap.create(payload);
+
+
+调用clojure中的函数，以repo对象（访问数据库用）和map对象（输入参数）作为参数
+    // Get a reference to the Clojure function
+    IFn addUserFunction = Clojure.var("com.example.demo.clojure-utils", "add-user-to-db");
+    // Invoke the Clojure function with the repository and the user map
+    addUserFunction.invoke(userRepository, userMap);
+    return "User added successfully via Clojure!";
+
+这样就把控制权传递到clj文件中（clj文件来实现业务层的逻辑处理）
+clj文件中需要引入java对象（注意编译配置中要先编译java，再编译clojure，才能实现clj文件中的import）
+(ns com.example.demo.clojure-utils
+  (:import [com.example.demo User]))
+根据输入参数拼接出User对象，然后调用repo实现数据库写入
+(let [user (doto (User.)
+                  (.setName user-name)
+                  (.setEmail user-email))]
+      (.save user-repo user)
+如果需要调试日志，可以直接用println，就可以在tomcat中看到
+(println "Received user-map:" user-map)
+  (println "Keys in user-map:" (keys user-map))
+  (println "Type of first key:" (type (first (keys user-map))))
+  (let [user-name (get user-map "name")
+        user-email (get user-map "email")]
+    (println "Retrieved name (using string key):" user-name)
+    (println "Retrieved email (using string key):" user-email)
+
+
+
+
+
+
+
