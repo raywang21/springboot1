@@ -38,8 +38,8 @@ task compileClojure(type: JavaExec) {
     args 'src/main/clojure/com/example/demo/clojure_utils.clj'
 }
 
-// Make compileJava depend on compileClojure
-compileJava.dependsOn compileClojure
+// Make Clojure compilation depend on Java compilation
+compileClojure.dependsOn compileJava
 
 // Add Clojure source directory to the runtime classpath
 sourceSets.main.resources {

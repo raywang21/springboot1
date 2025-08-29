@@ -2,12 +2,14 @@ package com.example.demo;
 
 import clojure.java.api.Clojure;
 import clojure.lang.IFn;
+import clojure.lang.IPersistentMap;
 import clojure.lang.RT;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.Map;
 
 @RestController
 public class HelloController {
@@ -32,7 +34,7 @@ public class HelloController {
     }
 
     @PostMapping("/adduser")
-    public String addUser(@RequestBody User user) {
+    public String addUser(@RequestBody Map<String, Object> payload) {
         try {
             // Dynamically load the Clojure script on each request
             RT.load("com/example/demo/clojure_utils");
@@ -41,10 +43,13 @@ public class HelloController {
             return "Error loading Clojure script: " + e.getMessage();
         }
 
+        // Convert Java Map to Clojure IPersistentMap
+        IPersistentMap userMap = clojure.lang.PersistentHashMap.create(payload);
+
         // Get a reference to the Clojure function
         IFn addUserFunction = Clojure.var("com.example.demo.clojure-utils", "add-user-to-db");
-        // Invoke the Clojure function with the repository and the new user
-        addUserFunction.invoke(userRepository, user);
+        // Invoke the Clojure function with the repository and the user map
+        addUserFunction.invoke(userRepository, userMap);
         return "User added successfully via Clojure!";
     }
 }
